@@ -1,4 +1,4 @@
-"""Selected white / curved-arrow / lime-notch artwork. Used by dmgbuild 1.6.7."""
+"""Compact white / curved-arrow / lime-notch layout. Used by dmgbuild 1.6.7."""
 
 from pathlib import Path
 import subprocess
@@ -14,7 +14,7 @@ symlinks = {"Applications": "/Applications"}
 # makes strict signature verification fail. Let Finder handle app extensions.
 hide_extensions = []
 background = str(artwork)
-window_rect = ((160, 180), (760, 480))
+window_rect = ((160, 180), (640, 400))
 default_view = "icon-view"
 show_toolbar = False
 show_sidebar = False
@@ -23,11 +23,11 @@ show_pathbar = False
 show_tab_view = False
 include_icon_view_settings = True
 arrange_by = None
-icon_size = 128
+icon_size = 96
 text_size = 14
 label_pos = "bottom"
 show_icon_preview = True
-icon_locations = {"Halfway.app": (201, 235), "Applications": (559, 235)}
+icon_locations = {"Halfway.app": (190, 168), "Applications": (450, 168)}
 
 app_icon = app / "Contents" / "Resources" / "AppIcon.icns"
 if app_icon.is_file():

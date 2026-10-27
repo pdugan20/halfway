@@ -9,8 +9,24 @@ for rendition in Default Dark; do
     --output-file "$TASK_BUILD/icon-${(L)rendition}.png" --platform macOS \
     --rendition "$rendition" --width 512 --height 512 --scale 1 --design-generation 26 >/dev/null
 done
+# Prefer the packaged icon when available: it includes the macOS-rendered material.
+# The Icon Composer export above remains the fallback on a fresh checkout.
+for TASK_ICON in \
+  "/Applications/Halfway.app/Contents/Resources/AppIcon.icns" \
+  "$PWD/build/verification/export/Halfway.app/Contents/Resources/AppIcon.icns" \
+  "$HOME/DerivedData/halfway-slot-0/Build/Products/Debug/Halfway.app/Contents/Resources/AppIcon.icns"; do
+  if [[ -f "$TASK_ICON" ]]; then
+    cp "$TASK_ICON" "$TASK_BUILD/icon-finder.icns"
+    break
+  fi
+done
 TASK_APP="$TASK_BUILD/Halfway DMG Preview.app"
-mkdir -p "$TASK_APP/Contents/MacOS"
+mkdir -p "$TASK_APP/Contents/MacOS" "$TASK_APP/Contents/Resources"
+for TASK_ASSET in icon-default.png icon-dark.png icon-finder.icns; do
+  if [[ -f "$TASK_BUILD/$TASK_ASSET" ]]; then
+    cp "$TASK_BUILD/$TASK_ASSET" "$TASK_APP/Contents/Resources/$TASK_ASSET"
+  fi
+done
 cat > "$TASK_APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -27,5 +43,10 @@ xcrun swiftc -swift-version 6 -default-isolation MainActor \
 if (( $# )); then
   exec "$TASK_APP/Contents/MacOS/dmg-preview" "$TASK_BUILD" "$@"
 else
-  open "$TASK_APP" --args "$TASK_BUILD"
+  # Keep the standalone preview's resources in its bundle outside protected Documents.
+  # No Documents permission is necessary just to compare artwork.
+  TASK_RUNTIME="${TMPDIR:-/tmp/}halfway-dmg-preview/Halfway DMG Preview.app"
+  mkdir -p "${TASK_RUNTIME:h}"
+  ditto "$TASK_APP" "$TASK_RUNTIME"
+  open "$TASK_RUNTIME"
 fi

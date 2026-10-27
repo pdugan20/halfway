@@ -96,6 +96,8 @@ struct Artwork {
   let light: NSImage
   let dark: NSImage
   let folder: NSImage
+  let sizingLight: NSImage
+  let sizingFolder: NSImage
   init(directory: String) {
     light = NSImage(contentsOfFile: directory + "/icon-default.png")!
     dark = NSImage(contentsOfFile: directory + "/icon-dark.png")!
@@ -103,6 +105,9 @@ struct Artwork {
       "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ApplicationsFolderIcon.icns")
       ?? NSWorkspace.shared.icon(forFile: "/Applications")
     folder.size = NSSize(width: 512, height: 512)
+    sizingLight = NSImage(contentsOfFile: directory + "/icon-finder.icns") ?? light
+    sizingFolder = NSWorkspace.shared.icon(forFile: "/Applications")
+    sizingFolder.size = NSSize(width: 512, height: 512)
   }
 }
 
@@ -600,6 +605,212 @@ struct Workbench: View {
   }
 }
 
+// Size studies use the shipped Finder window's total height, including its 32pt title bar.
+// Previous concept previews added chrome above a 480pt canvas; Finder includes it in the 480pt window.
+enum LayoutStudy: Int, CaseIterable, Identifiable {
+  case current, centered, airier, compact
+  var id: Int { rawValue }
+  var name: String { ["0 · Current", "1 · Centered", "2 · Airier", "3 · Compact"][rawValue] }
+  var slug: String { ["current", "centered", "airier", "compact"][rawValue] }
+  var width: CGFloat { self == .compact ? 640 : 760 }
+  var height: CGFloat { self == .compact ? 400 : 480 }
+  var iconSize: CGFloat { [128, 128, 104, 96][rawValue] }
+  // Finder stores a single icon size for the whole window.
+  var folderSize: CGFloat { iconSize }
+  var radius: CGFloat { [179, 166, 146, 130][rawValue] }
+  var iconY: CGFloat { [235, 204, 208, 168][rawValue] }
+  var description: String {
+    [
+      "Shipped layout · 760 × 480pt window · 128pt icons · original placement",
+      "Same window and app size · group lifted 31pt",
+      "Same window · 104pt icons · closer spacing",
+      "640 × 400pt window · 96pt icons · compact spacing",
+    ][rawValue]
+  }
+}
+
+struct LayoutCanvas: View {
+  let study: LayoutStudy
+  let artwork: Artwork
+  var guides = false
+  var backgroundOnly = false
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      Color.white
+      // The existing artwork is authored around an icon center of (201, 235).
+      // Transform all decoration together with the item row so the arrow stays aligned.
+      if study == .current {
+        MinimalStudy(direction: .notchClassic, single: false, artwork: artwork, backgroundOnly: true)
+          .frame(width: 760, height: 480).position(x: 380, y: 240)
+      } else {
+        DrawnArrow().frame(width: study.radius * 0.84, height: study.iconSize)
+          .position(x: study.width / 2, y: study.iconY)
+        Canvas { context, _ in
+          let lime = Color(red: 0.73, green: 0.84, blue: 0.30)
+          let left = study.width / 2 - study.radius
+          let right = study.width / 2 + study.radius
+          let half = study.iconSize / 2
+          func tick(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat) {
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: y))
+            path.addLine(to: CGPoint(x: x + dx, y: y + dy))
+            context.stroke(path, with: .color(lime), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+          }
+          tick(left - half - 4, study.iconY - half - 11, -4, -11)
+          tick(left - half - 13, study.iconY - half + 1, -11, -4)
+          tick(right + half + 4, study.iconY - half, 5, -11)
+          tick(right + half + 13, study.iconY - half + 12, 12, -3)
+        }
+      }
+      if !backgroundOnly {
+        layoutItem(
+          artwork.sizingLight,
+          label: "Halfway",
+          size: study.iconSize,
+          x: study.width / 2 - study.radius,
+          y: study.iconY
+        )
+        layoutItem(
+          artwork.sizingFolder,
+          label: "Applications",
+          size: study.folderSize,
+          x: study.width / 2 + study.radius,
+          y: study.iconY,
+          alias: true
+        )
+      }
+      if guides {
+        Path { path in
+          path.move(to: CGPoint(x: study.width / 2, y: 0))
+          path.addLine(to: CGPoint(x: study.width / 2, y: study.height - 32))
+          path.move(to: CGPoint(x: 0, y: (study.height - 32) / 2))
+          path.addLine(to: CGPoint(x: study.width, y: (study.height - 32) / 2))
+        }.stroke(.pink.opacity(0.45), style: StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
+      }
+    }.frame(width: study.width, height: study.height - 32).clipped()
+  }
+
+  private func layoutItem(
+    _ image: NSImage,
+    label: String,
+    size: CGFloat,
+    x: CGFloat,
+    y: CGFloat,
+    alias: Bool = false
+  ) -> some View {
+    ZStack(alignment: .topLeading) {
+      Image(nsImage: image).resizable().interpolation(.high)
+        .frame(width: size, height: size)
+        .overlay(alignment: .bottomLeading) {
+          if alias {
+            Image(systemName: "arrow.turn.up.right")
+              .font(.system(size: size * 0.17, weight: .bold)).foregroundStyle(.black.opacity(0.8))
+              .frame(width: size * 0.26, height: size * 0.26)
+              .background(Color(white: 0.95), in: Circle())
+              .shadow(color: .black.opacity(0.25), radius: 0.7, y: 1)
+          }
+        }
+        .position(x: x, y: y)
+      // Use one shared label baseline even when the folder's optical canvas is smaller.
+      Text(label).font(.system(size: 14)).foregroundStyle(Color(white: 0.20))
+        .position(x: x, y: y + study.iconSize / 2 + 20)
+    }
+  }
+}
+
+struct LayoutWindow: View {
+  let study: LayoutStudy
+  let artwork: Artwork
+  var guides = false
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 8) {
+        ForEach([
+          Color(red: 1, green: 0.37, blue: 0.34),
+          Color(red: 1, green: 0.75, blue: 0.18),
+          Color(red: 0.18, green: 0.79, blue: 0.27),
+        ], id: \.self) { color in
+          Circle().fill(color).overlay(Circle().stroke(.black.opacity(0.12), lineWidth: 0.5))
+            .frame(width: 12, height: 12)
+        }
+        Image(nsImage: artwork.sizingLight).resizable().frame(width: 16, height: 16).padding(.leading, 7)
+        Text("Halfway").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(white: 0.4))
+        Spacer()
+      }.padding(.horizontal, 10).frame(height: 32).background(.white)
+      LayoutCanvas(study: study, artwork: artwork, guides: guides)
+    }.frame(width: study.width, height: study.height)
+      .clipShape(RoundedRectangle(cornerRadius: 16))
+      .overlay(RoundedRectangle(cornerRadius: 16).stroke(.black.opacity(0.15), lineWidth: 0.5))
+  }
+}
+
+struct SizeWorkbench: View {
+  let artwork: Artwork
+  @State private var study = LayoutStudy.centered
+  @State private var guides = false
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Picker("Layout", selection: $study) {
+        ForEach(LayoutStudy.allCases) { Text($0.name).tag($0) }
+      }.pickerStyle(.segmented)
+      Text(study.description).font(.system(size: 12)).foregroundStyle(.secondary)
+      LayoutWindow(study: study, artwork: artwork, guides: guides)
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
+        .frame(width: 780, height: 500)
+      HStack {
+        Text("Actual point sizes · press 0–3 to compare · preview only")
+          .font(.system(size: 11)).foregroundStyle(.secondary)
+        Spacer()
+        Toggle("Center guides", isOn: $guides).controlSize(.small)
+      }
+      ForEach(LayoutStudy.allCases) { option in
+        Button("") { study = option }
+          .keyboardShortcut(KeyEquivalent(Character(String(option.rawValue))), modifiers: [])
+          .hidden().frame(height: 0)
+      }
+    }.padding(24).frame(width: 860).background(Color(nsColor: .windowBackgroundColor))
+  }
+}
+
+struct PreviewRoot: View {
+  let artwork: Artwork
+  @State private var sizes = true
+  var body: some View {
+    VStack(spacing: 0) {
+      Picker("Study set", selection: $sizes) {
+        Text("Size & centering").tag(true)
+        Text("Earlier design studies").tag(false)
+      }.pickerStyle(.segmented).frame(width: 330).padding(.top, 12)
+      if sizes { SizeWorkbench(artwork: artwork) } else { Workbench(artwork: artwork) }
+    }
+  }
+}
+
+struct LayoutComparison: View {
+  let artwork: Artwork
+  var body: some View {
+    VStack(alignment: .leading, spacing: 24) {
+      ForEach([Array(LayoutStudy.allCases.prefix(2)), Array(LayoutStudy.allCases.suffix(2))], id: \.first) { row in
+        HStack(alignment: .top, spacing: 24) {
+          ForEach(row) { study in
+            VStack(alignment: .leading, spacing: 8) {
+              Text(study.name).font(.system(size: 17, weight: .medium))
+              Text(
+                study == .current ? "128pt · original placement" : study == .centered ? "128pt · lifted and balanced" : study ==
+                  .airier ? "104pt · more breathing room" : "96pt · smaller window"
+              )
+              .font(.system(size: 12)).foregroundStyle(.secondary)
+              LayoutWindow(study: study, artwork: artwork)
+                .scaleEffect(0.72, anchor: .topLeading)
+                .frame(width: 760 * 0.72, height: 480 * 0.72, alignment: .topLeading)
+            }
+          }
+        }
+      }
+    }.padding(24).background(Color(white: 0.93))
+  }
+}
+
 @MainActor
 func export<V: View>(_ view: V, path: String) throws {
   let renderer = ImageRenderer(content: view)
@@ -610,11 +821,24 @@ func export<V: View>(_ view: V, path: String) throws {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count >= 2 else { fatalError("Usage: dmg-preview ASSETS_DIRECTORY [--export OUTPUT_DIRECTORY]") }
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-let artwork = Artwork(directory: arguments[1])
-if arguments.count == 4, ["--export", "--export-current"].contains(arguments[2]) {
+let assetsDirectory = arguments.count >= 2 ? arguments[1] : Bundle.main.resourcePath!
+let artwork = Artwork(directory: assetsDirectory)
+if arguments.count == 4, arguments[2] == "--export-layout" {
+  let output = arguments[3]
+  try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+  for study in LayoutStudy.allCases {
+    try export(LayoutWindow(study: study, artwork: artwork), path: output + "/" + study.slug + ".png")
+    try export(
+      LayoutCanvas(study: study, artwork: artwork, backgroundOnly: true)
+        .frame(width: study.width, height: study.height, alignment: .top).background(.white),
+      path: output + "/" + study.slug + "-background@2x.png"
+    )
+  }
+  try export(LayoutComparison(artwork: artwork), path: output + "/comparison.png")
+  print("Exported four size studies and comparison from the live preview views.")
+} else if arguments.count == 4, ["--export", "--export-current"].contains(arguments[2]) {
   let output = arguments[3]
   try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
   let directions = arguments[2] == "--export-current" ? Direction.current : Direction.allCases
@@ -642,7 +866,7 @@ if arguments.count == 4, ["--export", "--export-current"].contains(arguments[2])
     defer: false
   )
   window.title = "Halfway · DMG design workbench"
-  window.contentView = NSHostingView(rootView: Workbench(artwork: artwork))
+  window.contentView = NSHostingView(rootView: PreviewRoot(artwork: artwork))
   window.center()
   window.makeKeyAndOrderFront(nil)
   app.activate(ignoringOtherApps: true)

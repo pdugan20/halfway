@@ -2,11 +2,13 @@
 
 ## Selected local DMG
 
-Option 1 from the notch studies is packaged by `scripts/build-dmg`: a white background,
+The compact size study is packaged by `scripts/build-dmg`: a white background,
 curved charcoal arrow, lime corner ticks, and real Halfway / Applications Finder items. There is no
-headline or footer. `packaging/dmg/settings.py` owns its 760 × 480-point Finder window, 128-point
-icons, and placement. `packaging/dmg/background.tiff` contains 1× and 2× representations of the
-selected `notch-classic-drag-background@2x.png` export from the workbench.
+headline or footer. `packaging/dmg/settings.py` owns its 640 × 400-point Finder window, 96-point
+icons, and placement at (190, 168) and (450, 168). `packaging/dmg/background.tiff` contains
+640 × 400 at 72 dpi and 1280 × 800 at 144 dpi representations of the
+`compact-background@2x.png` export from the workbench. The earlier 760 × 480 layout shipped
+in 0.1.0 and 0.1.1; the compact layout is currently a local trial.
 
 Run `scripts/check` to refresh and verify the app, then `scripts/build-dmg`. The script accepts
 an optional app path and output path. Its default artifact is `build/dmg/Halfway-local-preview.dmg`.
@@ -21,14 +23,32 @@ into Applications. The release workflow calls the same script with its Developer
 then signs, notarizes, and staples the DMG before publishing it.
 
 To regenerate the TIFF after editing the selected design, export the current set from the native
-workbench, convert the selected background to 760 × 480 at 72 dpi and 1520 × 960 at 144 dpi with
+workbench with `--export-layout`, convert the compact background to 640 × 400 at 72 dpi and
+1280 × 800 at 144 dpi with
 `sips`, then combine them with `tiffutil -cathidpicheck`.
 
 ## Design workbench
 
+The workbench now opens on **Size & centering**. Press **0–3** or use its segmented
+control to compare the shipped layout, a lifted composition at the same 128pt app size,
+an airier 104pt composition, and a compact 640 × 400pt window with a 96pt app icon.
+Finder uses a single icon size for the whole window, so both canvases now use the same size;
+the earlier preview's 90% folder canvas could not be represented by ordinary Finder settings.
+Labels share a baseline. Center guides are optional. The compact study is selected for a
+local DMG trial, not a published release. These model the 32pt title bar *inside* the total Finder window height,
+correcting the older concept previews' extra title-bar height. Chrome and alias badges
+remain illustrations; inspect a real mounted DMG after choosing a layout.
+
+`scripts/dmg-preview/run --export-layout /absolute/output/directory` exports all four
+studies and a comparison using the same live SwiftUI views. All windows share the same
+scale in that comparison, including the smaller compact window. The preview prefers a
+locally available packaged app icon and uses the system Applications icon. The existing
+Icon Composer export is the fallback when no packaged icon is available.
+
 Run `scripts/dmg-preview/run` from the repository. This builds a small native SwiftUI workbench in
 the ignored `build/dmg-preview` directory. It does not launch Halfway, load account data, or install
-anything. Compare designs with the segmented control; switch the installation flow and Finder
+anything. Select **Earlier design studies** to revisit the artwork studies below.
+Compare designs with the segmented control; switch the installation flow and Finder
 chrome independently. The current set contains four white-background notch studies: Classic ticks,
 Small ticks, Brush + ticks, and Destination ticks. They omit headline and footer text and keep only
 the file labels. Use the Studies menu to revisit the six earlier minimalist variations and the
