@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Run the debug-only comparison inside Halfway, with a separate app identity and no account access.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+TASK_DERIVED_DATA="$HOME/DerivedData/halfway-slot-0"
+TASK_PRODUCTS="$TASK_DERIVED_DATA/Build/Products/Debug"
+TASK_RUNTIME="$TASK_DERIVED_DATA/UIPreview/Halfway.app"
+mkdir -p "$PWD/build"
+xcodegen generate --quiet
+if ! xcodebuild build \
+  -project Halfway.xcodeproj \
+  -scheme Halfway \
+  -configuration Debug \
+  -destination 'platform=macOS' \
+  -derivedDataPath "$TASK_DERIVED_DATA" \
+  PRODUCT_BUNDLE_IDENTIFIER=com.patrickdugan.halfway.ui-preview \
+  LASTFM_API_KEY= LASTFM_API_SECRET= \
+  > "$PWD/build/ui-preview-build.log" 2>&1; then
+  tail -80 "$PWD/build/ui-preview-build.log"
+  exit 1
+fi
+# Restart only this disposable preview; an installed Halfway has a different path and identity.
+while IFS= read -r TASK_PID; do
+  kill "$TASK_PID"
+  for ((TASK_ATTEMPT=0; TASK_ATTEMPT<30; TASK_ATTEMPT++)); do
+    if ! kill -0 "$TASK_PID" 2>/dev/null; then
+      break
+    fi
+    sleep 0.1
+  done
+  if kill -0 "$TASK_PID" 2>/dev/null; then
+    echo 'The previous UI preview is still closing. Run scripts/ui-preview again after it exits.' >&2
+    exit 1
+  fi
+done < <(pgrep -f "^$TASK_RUNTIME/Contents/MacOS/Halfway --ui-exploration$" || true)
+mkdir -p "$(dirname "$TASK_RUNTIME")"
+ditto "$TASK_PRODUCTS/Halfway.app" "$TASK_RUNTIME"
+open "$TASK_RUNTIME" --args --ui-exploration
+echo 'Opened Halfway UI comparison. Use 1 / 2 or the direction picker to compare.'

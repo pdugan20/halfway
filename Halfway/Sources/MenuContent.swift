@@ -5,6 +5,9 @@ struct MenuContent: View {
   let model: AppModel
   @ObservedObject var updater: AppUpdater
   @Environment(\.openSettings) private var openSettings
+  #if DEBUG
+  @Environment(\.openWindow) private var openWindow
+  #endif
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -35,6 +38,14 @@ struct MenuContent: View {
           .keyboardShortcut("q")
       }
       .buttonStyle(.borderless)
+      #if DEBUG
+      Button("Compare UI…") {
+        openWindow(id: UIExploration.windowID)
+        NSApp.activate()
+      }
+      .buttonStyle(.borderless)
+      .font(.caption)
+      #endif
     }
     .padding(14)
     .frame(width: 280)
