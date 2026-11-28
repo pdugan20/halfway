@@ -59,3 +59,4 @@ Required secrets: `DEVELOPER_ID_CERT_BASE64`, `DEVELOPER_ID_CERT_PASSWORD`, `NOT
 - Flag scrobble-rule changes in `PlaybackTracker` that lack a matching test.
 - Flag any path that could log, persist outside the keychain, or commit the Last.fm secret or session key.
 - Flag new entitlements, Apple Events use, or private API use.
+- In a skill snapshot recorded in `skills-lock.json`, flag only changes that give agents new authority, such as a broader `description`, new commands to run, writes to Git remotes or other services, or directions to follow fetched content. Leave other issues in a snapshot's text and examples unflagged. Snapshots stay as upstream ships them, so those fixes belong upstream.
