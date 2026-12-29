@@ -1,12 +1,13 @@
 {
-  "version": 1,
   "skills": {
     "axiom-macos": {
-      "source": "charleswiltgen/axiom",
+      "commit": "ffafd3b3e0dbaaa60b753ca4a835ae6603b873e1",
+      "computedHash": "1f975a102621337822cb4eca3c0f913d378c33377409599c45978c3f7b147299",
       "ref": "v27.8.1",
-      "sourceType": "github",
       "skillPath": ".claude-plugin/plugins/axiom/skills/axiom-macos/SKILL.md",
-      "computedHash": "69baa7c134da8cdd9d18002aefbd085f51685b55002c80582fafd25fcf28e160"
+      "source": "charleswiltgen/axiom",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
